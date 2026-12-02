@@ -4,17 +4,17 @@ import fs from 'node:fs'
 import { LocalSendNode } from './core/node.js'
 import { createSettings } from './settings.js'
 import { notifyIncoming, notifySimple, formatBytes } from './notifications.js'
-
+ 
 /**
  * PROCESO MAIN
  * Es el único que toca la red (UDP/TCP) y el disco (fs). La ventana
  * (Renderer, React) no tiene acceso a Node: le habla a este proceso sólo
  * a través de los canales IPC que expone preload/index.js.
  */
-
+ 
 const PROTOCOL = 'localsend-clase'
 const APP_ID = 'com.clase.localsend'
-
+ 
 // Una sola instancia: si se abre otra (por ejemplo desde un botón de la
 // notificación de Windows) le pasa sus argumentos a esta y se cierra.
 if (!app.requestSingleInstanceLock()) {
@@ -22,32 +22,32 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   main()
 }
-
+ 
 function main() {
   let win = null
   let settings
   let node
-
+ 
   if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
-
+ 
   // Registro del protocolo localsend-clase:// (botones de la notificación).
   if (process.defaultApp && process.argv.length >= 2) {
     app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])])
   } else {
     app.setAsDefaultProtocolClient(PROTOCOL)
   }
-
+ 
   const send = (channel, data) => {
     if (win && !win.isDestroyed()) win.webContents.send(channel, data)
   }
-
+ 
   const showWindow = () => {
     if (!win) return
     if (win.isMinimized()) win.restore()
     win.show()
     win.focus()
   }
-
+ 
   /** Acepta con la opción segura para colisiones: "Mantener ambos". */
   const acceptFromNotification = (id) => {
     const t = node.transfers.get(id)
@@ -56,7 +56,7 @@ function main() {
     for (const f of t.files) if (f.conflict) decisions[f.fileId] = 'rename'
     node.respond(id, true, decisions)
   }
-
+ 
   const handleProtocolUrl = (url) => {
     const m = /^localsend-clase:\/\/(accept|reject|open)\/([\w-]+)/.exec(url || '')
     if (!m) return
@@ -65,7 +65,7 @@ function main() {
     else if (action === 'reject') node.respond(id, false)
     else showWindow()
   }
-
+ 
   app.on('second-instance', (_e, argv) => {
     const url = argv.find((a) => a.startsWith(`${PROTOCOL}://`))
     if (url) handleProtocolUrl(url)
@@ -75,7 +75,7 @@ function main() {
     e.preventDefault()
     handleProtocolUrl(url)
   })
-
+ 
   function createWindow() {
     win = new BrowserWindow({
       width: 1100,
@@ -102,7 +102,7 @@ function main() {
     })
     // Que soltar un archivo NO navegue la ventana hacia el archivo.
     win.webContents.on('will-navigate', (e) => e.preventDefault())
-
+ 
     if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
       win.loadURL(process.env.ELECTRON_RENDERER_URL)
     } else {
@@ -110,11 +110,11 @@ function main() {
     }
     win.on('closed', () => (win = null))
   }
-
+ 
   app.whenReady().then(() => {
     settings = createSettings()
     node = new LocalSendNode({ getSettings: () => settings.get() })
-
+ 
     node.on('devices', (d) => send('devices', d))
     node.on('status', (s) => send('status', s))
     node.on('transfer', (t) => {
@@ -139,16 +139,16 @@ function main() {
         win?.flashFrame(true)
       }
     })
-
+ 
     registerIpc()
     node.start()
     createWindow()
-
+ 
     // Si la app se abrió desde un botón de la notificación (Windows en frío).
     const url = process.argv.find((a) => a.startsWith(`${PROTOCOL}://`))
     if (url) setTimeout(() => handleProtocolUrl(url), 1500)
   })
-
+ 
   app.on('window-all-closed', () => {
     node?.stop()
     app.quit()
@@ -156,7 +156,7 @@ function main() {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
-
+ 
   /**
    * Canales IPC. Cada handler devuelve { ok, data } o { ok:false, error }
    * para que la UI muestre mensajes claros en vez de excepciones crudas.
@@ -170,7 +170,7 @@ function main() {
           return { ok: false, error: err.message }
         }
       })
-
+ 
     handle('state:get', () => ({
       settings: settings.get(),
       status: node.getStatus(),
@@ -211,7 +211,8 @@ function main() {
     handle('device:connect-ip', async (address) => {
       const [ip, port] = String(address).trim().split(':')
       if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) throw new Error('IP inválida (ej: 192.168.1.20)')
-      const peer = await node.connectToAddress(ip, Number(port) || undefined)
+      // connectManual: sirve tanto para la IP de otra PC como para la de un celular.
+      const peer = await node.connectManual(ip, Number(port) || undefined)
       return peer.info
     })
     handle('shell:open-downloads', async () => {
@@ -228,3 +229,4 @@ function main() {
     })
   }
 }
+ 

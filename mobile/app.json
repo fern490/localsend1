@@ -9,7 +9,10 @@
       "bundleIdentifier": "com.clase.localsend",
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "LocalSend usa la red local para encontrar tu computadora y enviarle archivos directamente.",
-        "NSBonjourServices": ["_localsend-clase._udp", "_localsend-clase._tcp"],
+        "NSBonjourServices": [
+          "_localsend-clase._udp",
+          "_localsend-clase._tcp"
+        ],
         "NSPhotoLibraryUsageDescription": "Para elegir fotos y videos que quieras enviar."
       }
     },
@@ -50,7 +53,9 @@
           "photosPermission": "Para guardar en la galería las fotos y videos que recibas.",
           "savePhotosPermission": "Para guardar en la galería las fotos y videos que recibas."
         }
-      ]
+      ],
+      "expo-status-bar",
+      "expo-sharing"
     ]
   }
 }
